@@ -14,7 +14,7 @@ You do not need to edit JSON, use a command line, or install a compiler.
 2. **Paste the setup prompt to your Grok Bot.** Open [SETUP-WITH-GROK-BOT.md](SETUP-WITH-GROK-BOT.md), copy the prompt, and paste it into the Grok Bot that lives on your always-on computer. Approve the Tailscale login if the bot asks. The bot will reply with a hub address such as `https://your-hub.your-tailnet.ts.net`.
 3. **Paste the address into the orb.** On the Windows PC, install [Tailscale](https://tailscale.com/download) and sign in to the same Tailscale account. Start Grok Orb, paste the hub address, click **Test**, then **Save**.
 
-The orb executable is unsigned, so Windows SmartScreen may show **More info**, then **Run anyway**.
+<ins>**The orb executable is unsigned, so Windows SmartScreen may show "More info", then "Run anyway".**</ins>
 
 To change the hub address later, right-click the orb and choose **Settings**.
 
