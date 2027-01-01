@@ -17,6 +17,27 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Apply version
+        shell: pwsh
+        run: |
+          $version = "1.0.0"
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version must look like 1.0.0, got: $version"
+          }
+          $fileVersion = "$version.0"
+          $cs = Get-Content orb\GrokOrb.cs -Raw
+          $cs = $cs -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$fileVersion`")"
+          $cs = $cs -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$fileVersion`")"
+          Set-Content -Path orb\GrokOrb.cs -Value $cs -NoNewline
+          $manifest = Get-Content orb\app.manifest -Raw
+          $manifest = $manifest -replace 'assemblyIdentity version="[^"]+"', "assemblyIdentity version=`"$fileVersion`""
+          Set-Content -Path orb\app.manifest -Value $manifest -NoNewline
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building version $version"
+
       - name: Build GrokOrb.exe
         shell: pwsh
         run: |
@@ -44,7 +65,7 @@ jobs:
         run: |
           Copy-Item dist\GrokOrb.exe orb\GrokOrb.exe -Force
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc orb\installer.iss
+          & $iscc "/DMyAppVersion=$env:VERSION" orb\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
           if (-not (Test-Path dist\GrokOrbSetup.exe)) { throw "GrokOrbSetup.exe was not produced" }
 
@@ -77,8 +98,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: Grok Orb ${{ github.ref_name }}
+          body: |
+            Grok Orb 1.0.0
+
+            - One-click Windows installer (`GrokOrbSetup.exe`) with a Start menu entry, optional start-with-Windows, and a clean uninstaller. No administrator rights are required.
+            - First-run setup window: paste your hub address, click Test, and your bots load automatically.
+            - Install in 3 steps: download the installer, paste the setup prompt to your Grok Bot, then paste the hub address into the orb.
+            - The executable is unsigned, so Windows SmartScreen may show **More info**, then **Run anyway**.
           files: |
             dist/GrokOrb.exe/GrokOrb.exe
             dist/GrokOrbSetup.exe/GrokOrbSetup.exe
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          generate_release_notes: false

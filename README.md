@@ -139,7 +139,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /platform
 
 Start `GrokOrb.exe`. If no configuration exists, the setup window asks for the hub address. You can still place a `config.json` next to `GrokOrb.exe` or in `%APPDATA%\GrokOrb\` if you prefer. Windows may show a SmartScreen warning because the executable is unsigned.
 
-A GitHub Actions workflow on `windows-latest` builds `GrokOrb.exe` and `GrokOrbSetup.exe`. Pushing a tag such as `v1.2.0` publishes those files to a GitHub Release.
+A GitHub Actions workflow on `windows-latest` builds `GrokOrb.exe` and `GrokOrbSetup.exe`. Pushing a tag such as `v1.0.0` publishes those files to a GitHub Release.
 
 To start the orb when you sign in, check that option in the installer, or create a shortcut to `GrokOrb.exe` and place it in the folder opened by `shell:startup` (press Win+R).
 
