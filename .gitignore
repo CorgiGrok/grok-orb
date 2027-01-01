@@ -15,6 +15,9 @@ __pycache__/
 *.bak*
 *.exe
 *.pdb
+dist/
+hub/hub.pid
+hub/hub.log
 shots/
 .DS_Store
 Thumbs.db
