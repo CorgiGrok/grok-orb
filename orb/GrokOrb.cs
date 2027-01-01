@@ -19,8 +19,8 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyProduct("Grok Orb")]
 [assembly: AssemblyDescription("Desktop orb that shows which Grok Bot just sent a message, with a colored speech bubble. Click the bubble or orb to open that bot's chat.")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace GrokOrb
 {
@@ -290,6 +290,8 @@ namespace GrokOrb
     {
         private static readonly Dictionary<string, string[]> Map = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
+        public static void Clear() { Map.Clear(); }
+
         public static void Add(string id, string name, string color)
         {
             if (Map.ContainsKey(id)) throw new FormatException("Duplicate bot id: " + id);
@@ -302,63 +304,250 @@ namespace GrokOrb
         public static string Id(string id) { return Map[id][2]; }
     }
 
+    internal class BotInfo
+    {
+        public string Id, Name, Color;
+    }
+
+    internal static class HubClient
+    {
+        public const int MaxResponseBytes = 64 * 1024;
+
+        public static string Get(string url)
+        {
+            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            Uri target = new Uri(url);
+            if (target.Scheme != Uri.UriSchemeHttps && !(target.Scheme == Uri.UriSchemeHttp && OrbConfig.IsLoopback(target)))
+                throw new InvalidOperationException("Insecure hub URL.");
+            if (target.Scheme == Uri.UriSchemeHttp) req.Proxy = null;
+            req.AllowAutoRedirect = false;
+            req.Timeout = 6000;
+            req.ReadWriteTimeout = 6000;
+            req.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
+            using (WebResponse resp = req.GetResponse())
+                return ReadCapped(resp.GetResponseStream(), MaxResponseBytes);
+        }
+
+        public static string ReadCapped(Stream stream, int max)
+        {
+            using (MemoryStream ms = new MemoryStream())
+            {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = stream.Read(buf, 0, buf.Length)) > 0)
+                {
+                    if (ms.Length + n > max) return null;
+                    ms.Write(buf, 0, n);
+                }
+                return Encoding.UTF8.GetString(ms.ToArray());
+            }
+        }
+    }
+
     internal static class OrbConfig
     {
         public static string LatestUrl;
+        public static string HubUrl;
         private const int MaxConfigBytes = 64 * 1024;
+
+        public static string UserConfigPath()
+        {
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            if (string.IsNullOrEmpty(appData)) return "";
+            return Path.Combine(Path.Combine(appData, "GrokOrb"), "config.json");
+        }
+
+        public static string FindConfigPath()
+        {
+            string userPath = UserConfigPath();
+            if (!string.IsNullOrEmpty(userPath) && File.Exists(userPath)) return userPath;
+            string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            string path = Path.Combine(dir ?? "", "config.json");
+            if (File.Exists(path)) return path;
+            return null;
+        }
+
+        public static bool TryLoad(out string error)
+        {
+            error = null;
+            string path = FindConfigPath();
+            if (string.IsNullOrEmpty(path)) return false;
+            try
+            {
+                LoadFrom(path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "Could not load " + path + ":\n\n" + ex.Message;
+                return false;
+            }
+        }
 
         public static void Load()
         {
-            string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            string path = Path.Combine(dir, "config.json");
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            string userPath = string.IsNullOrEmpty(appData) ? "" : Path.Combine(Path.Combine(appData, "GrokOrb"), "config.json");
-            if (!File.Exists(path)) path = userPath;
-            if (string.IsNullOrEmpty(path) || !File.Exists(path))
-                throw new FileNotFoundException(
-                    "No config.json found.\n\nCopy config.example.json to config.json, put in your hub address and bots, and save it next to GrokOrb.exe or in %APPDATA%\\GrokOrb\\.");
-            try
-            {
-                string json;
-                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (fs.Length > MaxConfigBytes) throw new FormatException("The file is larger than 64 KB.");
-                    using (StreamReader reader = new StreamReader(fs, Encoding.UTF8, true))
-                        json = reader.ReadToEnd();
-                }
-                JavaScriptSerializer js = new JavaScriptSerializer();
-                js.MaxJsonLength = MaxConfigBytes;
-                Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(json);
-                if (root == null) throw new FormatException("Expected a JSON object.");
-                string url = BuildUrl(Required(root, "hubUrl"));
-
-                object raw;
-                if (!root.TryGetValue("bots", out raw) || raw == null || !(raw is System.Collections.IEnumerable) || raw is string || raw is System.Collections.IDictionary)
-                    throw new FormatException("\"bots\" must be a list.");
-                int count = 0;
-                foreach (object item in (System.Collections.IEnumerable)raw)
-                {
-                    Dictionary<string, object> b = item as Dictionary<string, object>;
-                    if (b == null) throw new FormatException("Each bot must be a JSON object.");
-                    string id = Required(b, "id");
-                    string name = Required(b, "name");
-                    string color = Required(b, "color");
-                    if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\z"))
-                        throw new FormatException("Each bot id must be 1-128 letters, digits, '-' or '_'.");
-                    if (name.Trim().Length == 0 || name.Length > 100)
-                        throw new FormatException("Each bot name must be 1-100 characters.");
-                    if (!System.Text.RegularExpressions.Regex.IsMatch(color, @"\A#[0-9A-Fa-f]{6}\z"))
-                        throw new FormatException("Each bot color must look like #1084FE.");
-                    KnownBots.Add(id, name, color);
-                    count++;
-                }
-                if (count == 0) throw new FormatException("\"bots\" must contain at least one bot.");
-                LatestUrl = url;
-            }
+            string path = FindConfigPath();
+            if (string.IsNullOrEmpty(path))
+                throw new FileNotFoundException("No config.json found.");
+            try { LoadFrom(path); }
             catch (Exception ex)
             {
                 throw new FormatException("Could not load " + path + ":\n\n" + ex.Message, ex);
             }
+        }
+
+        private static void LoadFrom(string path)
+        {
+            KnownBots.Clear();
+            string json;
+            using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (fs.Length > MaxConfigBytes) throw new FormatException("The file is larger than 64 KB.");
+                using (StreamReader reader = new StreamReader(fs, Encoding.UTF8, true))
+                    json = reader.ReadToEnd();
+            }
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            js.MaxJsonLength = MaxConfigBytes;
+            Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(json);
+            if (root == null) throw new FormatException("Expected a JSON object.");
+            string hub = Required(root, "hubUrl");
+            string url = BuildUrl(hub);
+
+            object raw;
+            if (!root.TryGetValue("bots", out raw) || raw == null || !(raw is System.Collections.IEnumerable) || raw is string || raw is System.Collections.IDictionary)
+                throw new FormatException("\"bots\" must be a list.");
+            int count = 0;
+            foreach (object item in (System.Collections.IEnumerable)raw)
+            {
+                Dictionary<string, object> b = item as Dictionary<string, object>;
+                if (b == null) throw new FormatException("Each bot must be a JSON object.");
+                string id = Required(b, "id");
+                string name = Required(b, "name");
+                string color = Required(b, "color");
+                ValidateBot(id, name, color);
+                KnownBots.Add(id, name, color);
+                count++;
+            }
+            if (count == 0) throw new FormatException("\"bots\" must contain at least one bot.");
+            HubUrl = hub.Trim().TrimEnd('/');
+            LatestUrl = url;
+        }
+
+        public static List<BotInfo> FetchBots(string hubUrl)
+        {
+            hubUrl = (hubUrl ?? "").Trim();
+            string latest = BuildUrl(hubUrl);
+            string botsUrl = latest;
+            if (botsUrl.EndsWith("/api/latest", StringComparison.OrdinalIgnoreCase))
+                botsUrl = botsUrl.Substring(0, botsUrl.Length - "/api/latest".Length) + "/api/bots";
+            string json;
+            try { json = HubClient.Get(botsUrl); }
+            catch (Exception ex)
+            {
+                throw new FormatException("Could not reach the hub.\n\n" + ex.Message, ex);
+            }
+            if (json == null) throw new FormatException("The hub response was larger than 64 KB.");
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            js.MaxJsonLength = HubClient.MaxResponseBytes;
+            object raw;
+            try { raw = js.DeserializeObject(json); }
+            catch (Exception ex) { throw new FormatException("The hub did not return a bot list.\n\n" + ex.Message, ex); }
+            System.Collections.IEnumerable list = raw as System.Collections.IEnumerable;
+            if (list == null || raw is string || raw is System.Collections.IDictionary)
+                throw new FormatException("The hub did not return a bot list.");
+            List<BotInfo> bots = new List<BotInfo>();
+            Dictionary<string, bool> seen = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (object item in list)
+            {
+                Dictionary<string, object> b = item as Dictionary<string, object>;
+                if (b == null) throw new FormatException("Each bot from the hub must be a JSON object.");
+                string id = Required(b, "id");
+                string name = Required(b, "name");
+                string color = Required(b, "color");
+                ValidateBot(id, name, color);
+                if (seen.ContainsKey(id)) throw new FormatException("Duplicate bot id: " + id);
+                seen[id] = true;
+                BotInfo info = new BotInfo();
+                info.Id = id;
+                info.Name = name;
+                info.Color = color;
+                bots.Add(info);
+            }
+            if (bots.Count == 0) throw new FormatException("The hub has no bots configured yet.");
+            return bots;
+        }
+
+        public static void Save(string hubUrl, List<BotInfo> bots)
+        {
+            if (bots == null || bots.Count == 0) throw new FormatException("\"bots\" must contain at least one bot.");
+            hubUrl = (hubUrl ?? "").Trim();
+            string url = BuildUrl(hubUrl);
+            string path = UserConfigPath();
+            if (string.IsNullOrEmpty(path)) throw new FormatException("Could not find the AppData folder.");
+            string dir = Path.GetDirectoryName(path);
+            Directory.CreateDirectory(dir);
+
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\r\n  \"hubUrl\": ");
+            sb.Append(Quote(hubUrl.Trim().TrimEnd('/')));
+            sb.Append(",\r\n  \"bots\": [\r\n");
+            for (int i = 0; i < bots.Count; i++)
+            {
+                BotInfo b = bots[i];
+                ValidateBot(b.Id, b.Name, b.Color);
+                sb.Append("    { \"id\": ");
+                sb.Append(Quote(b.Id));
+                sb.Append(", \"name\": ");
+                sb.Append(Quote(b.Name));
+                sb.Append(", \"color\": ");
+                sb.Append(Quote(b.Color));
+                sb.Append(" }");
+                if (i < bots.Count - 1) sb.Append(",");
+                sb.Append("\r\n");
+            }
+            sb.Append("  ]\r\n}\r\n");
+            string json = sb.ToString();
+            if (Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
+                throw new FormatException("The configuration is larger than 64 KB.");
+
+            string tmp = path + ".tmp";
+            File.WriteAllText(tmp, json, new UTF8Encoding(false));
+            if (File.Exists(path)) File.Replace(tmp, path, null);
+            else File.Move(tmp, path);
+
+            KnownBots.Clear();
+            foreach (BotInfo b in bots) KnownBots.Add(b.Id, b.Name, b.Color);
+            HubUrl = hubUrl.Trim().TrimEnd('/');
+            LatestUrl = url;
+        }
+
+        private static string Quote(string value)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append('"');
+            foreach (char c in value ?? "")
+            {
+                if (c == '"' || c == '\\') { sb.Append('\\'); sb.Append(c); }
+                else if (c == '\n') sb.Append("\\n");
+                else if (c == '\r') sb.Append("\\r");
+                else if (c == '\t') sb.Append("\\t");
+                else if (c < 32) sb.Append("\\u" + ((int)c).ToString("x4"));
+                else sb.Append(c);
+            }
+            sb.Append('"');
+            return sb.ToString();
+        }
+
+        private static void ValidateBot(string id, string name, string color)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\z"))
+                throw new FormatException("Each bot id must be 1-128 letters, digits, '-' or '_'.");
+            if (name.Trim().Length == 0 || name.Length > 100)
+                throw new FormatException("Each bot name must be 1-100 characters.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(color, @"\A#[0-9A-Fa-f]{6}\z"))
+                throw new FormatException("Each bot color must look like #1084FE.");
         }
 
         private static string Required(Dictionary<string, object> d, string key)
@@ -431,21 +620,7 @@ namespace GrokOrb
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string json = null;
-                try
-                {
-                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(Url);
-                    req.Method = "GET";
-                    Uri target = new Uri(Url);
-                    if (target.Scheme != Uri.UriSchemeHttps && !(target.Scheme == Uri.UriSchemeHttp && OrbConfig.IsLoopback(target)))
-                        throw new InvalidOperationException("Insecure hub URL.");
-                    if (target.Scheme == Uri.UriSchemeHttp) req.Proxy = null;
-                    req.AllowAutoRedirect = false;
-                    req.Timeout = 6000;
-                    req.ReadWriteTimeout = 6000;
-                    req.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
-                    using (WebResponse resp = req.GetResponse())
-                        json = ReadCapped(resp.GetResponseStream(), MaxResponseBytes);
-                }
+                try { json = HubClient.Get(Url); }
                 catch { json = null; }
                 try
                 {
@@ -456,24 +631,6 @@ namespace GrokOrb
                 }
                 catch { Interlocked.Exchange(ref busy, 0); }
             });
-        }
-
-        private const int MaxResponseBytes = 64 * 1024;
-
-        // Reads at most max bytes; returns null if the body is larger.
-        private static string ReadCapped(Stream stream, int max)
-        {
-            using (MemoryStream ms = new MemoryStream())
-            {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = stream.Read(buf, 0, buf.Length)) > 0)
-                {
-                    if (ms.Length + n > max) return null;
-                    ms.Write(buf, 0, n);
-                }
-                return Encoding.UTF8.GetString(ms.ToArray());
-            }
         }
 
         private void Deliver(string json)
@@ -500,9 +657,9 @@ namespace GrokOrb
 
         private static LatestMsg Parse(string json)
         {
-            if (json.Length > MaxResponseBytes) return null;
+            if (json.Length > HubClient.MaxResponseBytes) return null;
             JavaScriptSerializer js = new JavaScriptSerializer();
-            js.MaxJsonLength = MaxResponseBytes;
+            js.MaxJsonLength = HubClient.MaxResponseBytes;
             Dictionary<string, object> d;
             try { d = js.Deserialize<Dictionary<string, object>>(json); }
             catch { return null; }
@@ -914,6 +1071,7 @@ namespace GrokOrb
             look.DropDownItems.Add(miLookLogo);
             menu.Items.Add(look);
             menu.Items.Add(new ToolStripMenuItem("Reset to bottom-right", null, OnReset));
+            menu.Items.Add(new ToolStripMenuItem("Settings", null, OnSettings));
             menu.Items.Add(new ToolStripMenuItem("Exit", null, OnExit));
             ContextMenuStrip = menu;
 
@@ -967,6 +1125,23 @@ namespace GrokOrb
         private void OnTest(object s, EventArgs e) { testUntil = DateTime.UtcNow.AddSeconds(3); }
         private void OnReset(object s, EventArgs e) { ResetPosition(); RenderFrame(); }
         private void OnExit(object s, EventArgs e) { Close(); }
+
+        private void OnSettings(object s, EventArgs e)
+        {
+            using (SetupForm setup = new SetupForm())
+            {
+                if (setup.ShowDialog() != DialogResult.OK) return;
+            }
+            ReloadHub();
+        }
+
+        private void ReloadHub()
+        {
+            if (poller != null) poller.Stop();
+            poller = new LatestPoller(this, OnLatestMessage);
+            poller.Seen = RememberVoiceMessage;
+            poller.Start();
+        }
 
         private bool useLogo = false;
         private ToolStripMenuItem miLookOrb, miLookLogo;
@@ -1458,6 +1633,142 @@ namespace GrokOrb
         }
     }
 
+    internal class SetupForm : Form
+    {
+        private readonly TextBox urlBox = new TextBox();
+        private readonly Button testBtn = new Button();
+        private readonly Button saveBtn = new Button();
+        private readonly Label status = new Label();
+        private readonly ListBox botsList = new ListBox();
+        private List<BotInfo> fetched;
+        private int busy;
+
+        public SetupForm()
+        {
+            Text = "Set up Grok Orb";
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            StartPosition = FormStartPosition.CenterScreen;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = true;
+            ClientSize = new Size(460, 390);
+            Font = new Font("Segoe UI", 9.5f);
+
+            Label intro = new Label();
+            intro.AutoSize = false;
+            intro.Location = new Point(16, 14);
+            intro.Size = new Size(428, 48);
+            intro.Text = "Paste the hub address from your Grok Bot, then click Test. The orb will load your bot names and colors automatically.";
+
+            Label urlLabel = new Label();
+            urlLabel.AutoSize = true;
+            urlLabel.Location = new Point(16, 70);
+            urlLabel.Text = "Hub address";
+
+            urlBox.Location = new Point(16, 92);
+            urlBox.Size = new Size(428, 24);
+            urlBox.Text = string.IsNullOrEmpty(OrbConfig.HubUrl) ? "" : OrbConfig.HubUrl;
+
+            testBtn.Text = "Test";
+            testBtn.Location = new Point(16, 128);
+            testBtn.Size = new Size(100, 30);
+            testBtn.Click += OnTest;
+
+            status.AutoSize = false;
+            status.Location = new Point(128, 132);
+            status.Size = new Size(316, 24);
+            status.Text = "Not tested yet.";
+
+            botsList.Location = new Point(16, 170);
+            botsList.Size = new Size(428, 150);
+            botsList.IntegralHeight = false;
+
+            saveBtn.Text = "Save";
+            saveBtn.Location = new Point(248, 338);
+            saveBtn.Size = new Size(90, 32);
+            saveBtn.Enabled = false;
+            saveBtn.Click += OnSave;
+
+            Button cancel = new Button();
+            cancel.Text = "Cancel";
+            cancel.Location = new Point(354, 338);
+            cancel.Size = new Size(90, 32);
+            cancel.DialogResult = DialogResult.Cancel;
+            CancelButton = cancel;
+
+            Controls.Add(intro);
+            Controls.Add(urlLabel);
+            Controls.Add(urlBox);
+            Controls.Add(testBtn);
+            Controls.Add(status);
+            Controls.Add(botsList);
+            Controls.Add(saveBtn);
+            Controls.Add(cancel);
+        }
+
+        private void OnTest(object s, EventArgs e)
+        {
+            if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return;
+            fetched = null;
+            saveBtn.Enabled = false;
+            botsList.Items.Clear();
+            status.Text = "Testing...";
+            testBtn.Enabled = false;
+            string url = (urlBox.Text ?? "").Trim();
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<BotInfo> bots = null;
+                string error = null;
+                try { bots = OrbConfig.FetchBots(url); }
+                catch (Exception ex) { error = ex.Message; }
+                try
+                {
+                    if (IsHandleCreated && !IsDisposed)
+                        BeginInvoke(new Action(delegate { FinishTest(bots, error); }));
+                    else
+                        Interlocked.Exchange(ref busy, 0);
+                }
+                catch { Interlocked.Exchange(ref busy, 0); }
+            });
+        }
+
+        private void FinishTest(List<BotInfo> bots, string error)
+        {
+            try
+            {
+                testBtn.Enabled = true;
+                if (error != null || bots == null)
+                {
+                    status.Text = "Test failed.";
+                    MessageBox.Show(this, error ?? "Could not load bots from the hub.", "Grok Orb setup",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                fetched = bots;
+                foreach (BotInfo b in bots)
+                    botsList.Items.Add(b.Name + "  " + b.Color);
+                status.Text = bots.Count == 1 ? "Found 1 bot." : "Found " + bots.Count + " bots.";
+                saveBtn.Enabled = true;
+            }
+            finally { Interlocked.Exchange(ref busy, 0); }
+        }
+
+        private void OnSave(object s, EventArgs e)
+        {
+            if (fetched == null || fetched.Count == 0) return;
+            try
+            {
+                OrbConfig.Save((urlBox.Text ?? "").Trim(), fetched);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Grok Orb setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+    }
+
     public static class Program
     {
         [STAThread]
@@ -1468,11 +1779,22 @@ namespace GrokOrb
             {
                 if (!created) return; // already running
                 Application.EnableVisualStyles();
-                try { OrbConfig.Load(); }
-                catch (Exception ex)
+                Application.SetCompatibleTextRenderingDefault(false);
+                string error;
+                if (!OrbConfig.TryLoad(out error))
                 {
-                    MessageBox.Show(ex.Message, "Grok Orb configuration", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
+                    if (!string.IsNullOrEmpty(error))
+                        MessageBox.Show(error, "Grok Orb configuration", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    using (SetupForm setup = new SetupForm())
+                    {
+                        if (setup.ShowDialog() != DialogResult.OK) return;
+                    }
+                    if (!OrbConfig.TryLoad(out error))
+                    {
+                        MessageBox.Show(error ?? "Setup did not save a configuration.", "Grok Orb configuration",
+                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
                 }
                 Application.Run(new BubbleForm());
             }

@@ -2,11 +2,46 @@
 
 Grok Orb is a small, always-on-top Windows desktop widget for Grok Bot. When one of your bots sends a message, the orb changes to that bot's color and shows a speech bubble with its name and message. The orb also glows in the latest bot's color while audio is playing. Click the bubble, or click the orb shortly after a message arrives, to open that bot's chat in the Grok Bot app.
 
-The widget needs the companion **hub**, a Python web server with a neon dashboard and chat and voice views that work on desktop and mobile. The hub sends prompts to your bots through a Grok Bot webhook routine and reads their replies from the Grok Bot chat index.
+The widget needs the companion **hub**, a Python web server that runs on your always-on Grok Bot computer. The hub reads that computer's Grok Bot chat index and sends prompts through a Grok Bot webhook routine.
 
 This is an independent project, not an official Grok or xAI product. It relies on Grok Bot's internal chat index and `grokbot://` links, which may change in future versions of the app.
 
-## Requirements
+## Install in 3 steps
+
+You do not need to edit JSON, use a command line, or install a compiler.
+
+1. **Download the installer.** Open [Releases](https://github.com/CorgiGrok/grok-orb/releases), download `GrokOrbSetup.exe`, and run it. The installer does not need administrator rights. It can add a Start menu entry and, if you want, start the orb when you sign in to Windows.
+2. **Paste the setup prompt to your Grok Bot.** Open [SETUP-WITH-GROK-BOT.md](SETUP-WITH-GROK-BOT.md), copy the prompt, and paste it into the Grok Bot that lives on your always-on computer. Approve the Tailscale login if the bot asks. The bot will reply with a hub address such as `https://your-hub.your-tailnet.ts.net`.
+3. **Paste the address into the orb.** On the Windows PC, install [Tailscale](https://tailscale.com/download) and sign in to the same Tailscale account. Start Grok Orb, paste the hub address, click **Test**, then **Save**.
+
+The orb executable is unsigned, so Windows SmartScreen may show **More info**, then **Run anyway**.
+
+To change the hub address later, right-click the orb and choose **Settings**.
+
+## What you need
+
+| What | Details |
+| --- | --- |
+| Windows PC | A 64-bit Windows PC with .NET Framework 4.5 or newer and the Grok Bot desktop app installed, so `grokbot://` links work. |
+| Always-on Grok Bot computer | The computer that already runs your Grok Bots. The hub stays there. It is not a Windows one-click install. |
+| Tailscale | Installed and signed in on the Windows PC and the Grok Bot computer, so the orb can reach the hub over private HTTPS. |
+| Optional voice | An xAI API key on the hub enables xAI text-to-speech. Otherwise the browser's built-in speech can read replies. |
+
+If the hub and the orb run on the same computer, the orb can connect to `http://localhost:8787` and Tailscale is not required.
+
+## Using the orb
+
+- Left-drag the orb to move it.
+- Right-click for the menu: audio source (Grok Bot only or all system audio), test animation, show or hide message bubbles, **Look**, **Settings**, reset position, and exit.
+- **Look** switches between **Orb** and **Corgi Grok logo**. Both use the same animation, glow, bubbles, clicking, and dragging. Each launch starts with Orb.
+- A bubble stays up for about 8 to 12 seconds, longer for longer messages. Messages that already exist when the orb starts don't pop up.
+- The first time the orb starts, it asks for the hub address and loads bot names and colors from the hub. It saves that configuration to `%APPDATA%\GrokOrb\config.json`.
+
+## Developer build and manual setup
+
+The steps below are for people who want to build the orb or run the hub by hand.
+
+### Requirements
 
 All of these must be set up. The hub and the network connection must keep running whenever you use the orb.
 
@@ -14,13 +49,9 @@ All of these must be set up. The hub and the network connection must keep runnin
 | --- | --- |
 | Always-on hub machine | A Linux machine that stays on, with Python 3.9 or newer. The Grok Bot box works. No Python packages are required. The hub needs read access to the Grok Bot chat index, `search-index.db`. |
 | Grok Bot webhook routine | Required for sending messages from the hub to your bots. Without it, the hub starts in read-only mode. |
-| Windows PC | A 64-bit Windows PC with .NET Framework 4.5 or newer and the Grok Bot desktop app installed, so `grokbot://` links work. The orb builds with the C# compiler included in Windows. |
-| Private HTTPS connection | The Windows PC must be able to reach the hub over HTTPS. Recommended: Tailscale running in the background on both the hub machine and the Windows PC, with `tailscale serve` providing HTTPS. |
-| Optional voice | An xAI API key enables xAI text-to-speech. Otherwise the browser's built-in speech can read replies. Voice input needs a browser with speech recognition, over HTTPS or localhost. |
-
-If the hub and the orb run on the same computer, the orb can connect directly to `http://localhost:8787`, and no HTTPS proxy is needed.
-
-## Setup
+| Windows PC | A 64-bit Windows PC with .NET Framework 4.5 or newer and the Grok Bot desktop app installed. The orb builds with the C# compiler included in Windows. |
+| Private HTTPS connection | The Windows PC must be able to reach the hub over HTTPS. Recommended: Tailscale on both machines, with `tailscale serve` providing HTTPS. |
+| Optional voice | An xAI API key enables xAI text-to-speech. |
 
 ### 1. Create the Grok Bot webhook routine
 
@@ -34,13 +65,13 @@ If the hub and the orb run on the same computer, the orb can connect directly to
    - When `action` is `ask`, check that `bot` is one of your configured bot IDs, reject anything else, and deliver `message` to that bot.
    - When `action` is `ping`, do nothing except acknowledge the request.
 
-3. Save the routine's HTTPS webhook URL and secret. You'll put them in the hub's `.env` file below.
+3. Save the routine's HTTPS webhook URL and secret. Put them in the hub's `.env` file below. Do not paste the secret into chat or commit it.
 
 The hub sends the secret in both `Authorization: Bearer <secret>` and `X-Automation-Key: <secret>` headers, and treats an HTTP 200 response as success.
 
 ### 2. Configure and start the hub
 
-Run these commands on the hub machine, from the repository root:
+On a Grok Bot computer, `python3 hub/bootstrap.py --write-config --start` discovers bots from `agents/*/profile.json` and writes the hub files. To finish a manual setup:
 
 ```bash
 cp hub/config.example.json hub/config.json
@@ -94,11 +125,11 @@ tailscale serve --bg --https=443 http://127.0.0.1:8787
 
 To stop serving later, run `tailscale serve reset` on the hub machine.
 
-**Alternative: another HTTPS reverse proxy**, such as Caddy, nginx, or a Cloudflare Tunnel. Point the proxy to `http://127.0.0.1:8787`, use a certificate your Windows PC trusts, and forward the public hostname as the `Host` header. Add that hostname to the hub's allowed hosts. If the proxy adds authentication, the orb needs a way to reach `/api/latest`, because it does not send login credentials or custom headers.
+**Alternative: another HTTPS reverse proxy**, such as Caddy, nginx, or a Cloudflare Tunnel. Point the proxy to `http://127.0.0.1:8787`, use a certificate your Windows PC trusts, and forward the public hostname as the `Host` header. Add that hostname to the hub's allowed hosts. If the proxy adds authentication, the orb needs a way to reach `/api/latest` and `/api/bots`, because it does not send login credentials or custom headers.
 
 > **Warning:** The hub has no built-in login. Anyone who can reach it can read your configured bots' chats and send prompts to them. **Do not expose the hub publicly without adding authentication in front of it.** Use Tailscale Serve, which is limited to your tailnet, rather than Tailscale Funnel, which exposes the service to the public internet.
 
-### 4. Build and configure the orb
+### 4. Build the orb
 
 Copy the `orb/` folder to your Windows PC, then run this in PowerShell from that folder:
 
@@ -106,43 +137,21 @@ Copy the `orb/` folder to your Windows PC, then run this in PowerShell from that
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /platform:anycpu /optimize+ /out:GrokOrb.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /win32manifest:app.manifest /resource:corgi-logo.png,GrokOrb.corgi-logo.png /resource:corgi-halo.png,GrokOrb.corgi-halo.png GrokOrb.cs
 ```
 
-Copy the example configuration in the same folder:
+Start `GrokOrb.exe`. If no configuration exists, the setup window asks for the hub address. You can still place a `config.json` next to `GrokOrb.exe` or in `%APPDATA%\GrokOrb\` if you prefer. Windows may show a SmartScreen warning because the executable is unsigned.
 
-```powershell
-Copy-Item config.example.json config.json
-```
+A GitHub Actions workflow on `windows-latest` builds `GrokOrb.exe` and `GrokOrbSetup.exe`. Pushing a tag such as `v1.2.0` publishes those files to a GitHub Release.
 
-Edit `config.json`:
-
-```json
-{
-  "hubUrl": "https://your-hub.your-tailnet.ts.net",
-  "bots": [
-    { "id": "00000000-0000-0000-0000-000000000001", "name": "Example Assistant", "color": "#FF2A8A" }
-  ]
-}
-```
-
-Use the same bot IDs as in the hub. You can instead save this file as `%APPDATA%\GrokOrb\config.json`, which is useful if the executable is in a folder you can't write to. Start `GrokOrb.exe`. Restart it after changing the configuration. Windows may show a SmartScreen warning because a locally built executable is unsigned.
-
-To start the orb when you sign in, create a shortcut to `GrokOrb.exe` and place it in the folder opened by `shell:startup` (press Win+R).
-
-## Using the orb
-
-- Left-drag the orb to move it.
-- Right-click for the menu: audio source (Grok Bot only or all system audio), test animation, show or hide message bubbles, **Look**, reset position, and exit.
-- **Look** switches between **Orb** and **Corgi Grok logo**. Both use the same animation, glow, bubbles, clicking, and dragging. Each launch starts with Orb.
-- A bubble stays up for about 8 to 12 seconds, longer for longer messages. Messages that already exist when the orb starts don't pop up.
+To start the orb when you sign in, check that option in the installer, or create a shortcut to `GrokOrb.exe` and place it in the folder opened by `shell:startup` (press Win+R).
 
 ## Configuration reference
 
 ### Orb
 
-The orb reads `config.json` next to `GrokOrb.exe`. If that file doesn't exist, it reads `%APPDATA%\GrokOrb\config.json`. The file must be JSON, at most 64 KB.
+The orb reads `%APPDATA%\GrokOrb\config.json`. If that file doesn't exist, it reads `config.json` next to `GrokOrb.exe`. The file must be JSON, at most 64 KB. The setup window writes the AppData file for you.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `hubUrl` | Yes | Base URL of the hub. The orb appends `/api/latest`; a URL already ending in `/api/latest` is used as-is. Must use HTTPS, except plain HTTP to `localhost`, `127.0.0.1`, or `[::1`]. |
+| `hubUrl` | Yes | Base URL of the hub. The orb appends `/api/latest`; a URL already ending in `/api/latest` is used as-is. Setup also requests `/api/bots`. Must use HTTPS, except plain HTTP to `localhost`, `127.0.0.1`, or `[::1`]. |
 | `bots` | Yes | Non-empty list of bots. |
 | `bots[].id` | Yes | Grok Bot agent ID: 1–128 letters, digits, `-`, or `_`, starting with a letter or digit. |
 | `bots[].name` | Yes | Name shown in the bubble, up to 100 characters. |
@@ -191,7 +200,7 @@ The hub opens `<dataDir>/search-index.db` in read-only mode and reads the `messa
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/bots` | Display details for configured bots. |
+| `GET /api/bots` | Display details for configured bots. The orb setup window uses this to fill names and colors. |
 | `GET /api/status` | Whether the webhook is configured. |
 | `GET /api/chat?bot=<id>&limit=50` | Recent messages for one bot. |
 | `GET /api/latest` | Newest message from any configured bot, polled by the orb every 4 seconds. |
@@ -202,9 +211,9 @@ The hub opens `<dataDir>/search-index.db` in read-only mode and reads the `messa
 
 ## Security notes
 
-- The orb runs as the current user (`asInvoker`). It needs no administrator rights, installs no services, writes no registry entries, and writes no files.
+- The orb runs as the current user (`asInvoker`). It needs no administrator rights and installs no services. The setup window writes `%APPDATA%\GrokOrb\config.json`. The installer can add a Start menu shortcut and an optional sign-in shortcut.
 - The orb sends GET requests only to the configured hub. It requires HTTPS except on localhost, uses normal Windows certificate checks, does not follow redirects, and limits requests with a 6-second timeout and a 64 KB response cap.
-- The orb opens `grokbot://app/v1/agent?id=<id>` links only for bot IDs listed in your own orb configuration. It ignores unknown bots and uses the names and colors from your configuration rather than those returned by the hub. Bubble text is drawn as plain text.
+- After setup, the orb opens `grokbot://app/v1/agent?id=<id>` links only for bot IDs saved in your own orb configuration. It ignores unknown bots and uses the names and colors from that saved configuration rather than live values from later hub polls. Bubble text is drawn as plain text.
 - The hub listens on `127.0.0.1` by default, checks the request hostname, and rejects cross-origin POST requests. It has no login, so keep it on a private network or put authentication in front of it.
 - The hub reads the chat index without changing it. Webhook and xAI secrets stay on the hub and are never sent to the browser or the orb. Keep `.env` private and out of version control.
 - Failed sends are recorded in `hub/failed-sends.jsonl`, including the message text. Generated speech is cached in `hub/tts-cache/`. Both are ignored by git and can contain private content.
