@@ -1,0 +1,15 @@
+{
+  "hubUrl": "http://localhost:8787",
+  "bots": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Example Assistant",
+      "color": "#FF2A8A"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "name": "Example Researcher",
+      "color": "#00D9FF"
+    }
+  ]
+}

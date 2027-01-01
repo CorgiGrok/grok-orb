@@ -1,0 +1,46 @@
+{
+  "hubUrl": "http://localhost:8787",
+  "host": "127.0.0.1",
+  "port": 8787,
+  "allowedHosts": [],
+  "dataDir": "",
+  "webhook": {
+    "url": "",
+    "secretEnv": "GROK_HUB_WEBHOOK_SECRET"
+  },
+  "bots": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Example Assistant",
+      "color": "#FF2A8A",
+      "title": "Assistant",
+      "role": "Helps with everyday tasks.",
+      "quick": [
+        "What can you help me with?",
+        "What's on my list today?",
+        "Summarize your recent work"
+      ],
+      "voice": "eve",
+      "speed": 1,
+      "browserPitch": 1,
+      "browserRate": 1
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "name": "Example Researcher",
+      "color": "#00D9FF",
+      "title": "Researcher",
+      "role": "Looks things up and summarizes what it finds.",
+      "avatar": "",
+      "quick": [
+        "Find something new to learn about",
+        "Give me a short news summary",
+        "Suggest a topic to research"
+      ],
+      "voice": "ara",
+      "speed": 1,
+      "browserPitch": 0.95,
+      "browserRate": 1
+    }
+  ]
+}

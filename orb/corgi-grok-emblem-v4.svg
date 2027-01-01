@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="rimGrad" x1="0.1" y1="0.08" x2="0.92" y2="0.92">
+      <stop offset="0%" stop-color="#e8f6ff"/>
+      <stop offset="30%" stop-color="#7dd3fc"/>
+      <stop offset="62%" stop-color="#c084fc"/>
+      <stop offset="88%" stop-color="#e879f9"/>
+      <stop offset="100%" stop-color="#fb7185"/>
+    </linearGradient>
+    <linearGradient id="diskGrad" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#d946ef" stop-opacity="0.85"/>
+      <stop offset="28%" stop-color="#fb923c" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="72%" stop-color="#fb923c" stop-opacity="0.95"/>
+      <stop offset="88%" stop-color="#d946ef" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="archGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="30%" stop-color="#fdba74"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#e879f9"/>
+      <stop offset="100%" stop-color="#9333ea"/>
+    </linearGradient>
+    <radialGradient id="voidFill" cx="50%" cy="55%" r="54%">
+      <stop offset="0%" stop-color="#020107"/>
+      <stop offset="84%" stop-color="#03020a"/>
+      <stop offset="100%" stop-color="#140924"/>
+    </radialGradient>
+  </defs>
+  <!-- Corgi head outline + void -->
+  <path fill="none" stroke="url(#rimGrad)" stroke-width="34" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" d="M 380 338
+  C 334 252 268 176 218 158
+  C 182 146 154 168 156 212
+  C 158 274 186 364 218 446
+  C 190 478 158 518 154 552
+  C 150 582 178 604 202 620
+  C 242 692 318 758 414 806
+  C 456 828 484 842 512 844
+  C 540 842 568 828 610 806
+  C 706 758 782 692 822 620
+  C 846 604 874 582 870 552
+  C 866 518 834 478 806 446
+  C 838 364 866 274 868 212
+  C 870 168 842 146 806 158
+  C 756 176 690 252 644 338
+  C 602 318 558 308 512 308
+  C 466 308 422 318 380 338 Z"/>
+  <path fill="url(#voidFill)" d="M 380 338
+  C 334 252 268 176 218 158
+  C 182 146 154 168 156 212
+  C 158 274 186 364 218 446
+  C 190 478 158 518 154 552
+  C 150 582 178 604 202 620
+  C 242 692 318 758 414 806
+  C 456 828 484 842 512 844
+  C 540 842 568 828 610 806
+  C 706 758 782 692 822 620
+  C 846 604 874 582 870 552
+  C 866 518 834 478 806 446
+  C 838 364 866 274 868 212
+  C 870 168 842 146 806 158
+  C 756 176 690 252 644 338
+  C 602 318 558 308 512 308
+  C 466 308 422 318 380 338 Z"/>
+  <path fill="none" stroke="url(#rimGrad)" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" d="M 380 338
+  C 334 252 268 176 218 158
+  C 182 146 154 168 156 212
+  C 158 274 186 364 218 446
+  C 190 478 158 518 154 552
+  C 150 582 178 604 202 620
+  C 242 692 318 758 414 806
+  C 456 828 484 842 512 844
+  C 540 842 568 828 610 806
+  C 706 758 782 692 822 620
+  C 846 604 874 582 870 552
+  C 866 518 834 478 806 446
+  C 838 364 866 274 868 212
+  C 870 168 842 146 806 158
+  C 756 176 690 252 644 338
+  C 602 318 558 308 512 308
+  C 466 308 422 318 380 338 Z"/>
+  <path fill="none" stroke="#fff6ff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" d="M 380 338
+  C 334 252 268 176 218 158
+  C 182 146 154 168 156 212
+  C 158 274 186 364 218 446
+  C 190 478 158 518 154 552
+  C 150 582 178 604 202 620
+  C 242 692 318 758 414 806
+  C 456 828 484 842 512 844
+  C 540 842 568 828 610 806
+  C 706 758 782 692 822 620
+  C 846 604 874 582 870 552
+  C 866 518 834 478 806 446
+  C 838 364 866 274 868 212
+  C 870 168 842 146 806 158
+  C 756 176 690 252 644 338
+  C 602 318 558 308 512 308
+  C 466 308 422 318 380 338 Z"/>
+  <!-- Interstellar-style black hole centered in face (512, 560) -->
+  <!-- Gravitationally lensed upper & lower arches -->
+  <ellipse cx="512" cy="560" rx="146" ry="136" fill="none" stroke="url(#archGrad)" stroke-width="26" opacity="0.75"/>
+  <ellipse cx="512" cy="560" rx="132" ry="122" fill="none" stroke="#fff7ed" stroke-width="11"/>
+  <!-- Dark central event-horizon sphere -->
+  <circle cx="512" cy="560" r="106" fill="#010104"/>
+  <circle cx="512" cy="560" r="108" fill="none" stroke="#ffedd5" stroke-width="4" opacity="0.9"/>
+  <!-- Bright thin horizontal accretion disk crossing edge-on and extending slightly past cheeks -->
+  <ellipse cx="512" cy="560" rx="408" ry="20" fill="url(#diskGrad)" opacity="0.88"/>
+  <ellipse cx="512" cy="560" rx="348" ry="9" fill="#ffffff" opacity="0.96"/>
+</svg>
