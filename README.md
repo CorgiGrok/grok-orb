@@ -16,7 +16,13 @@ You do not need to edit JSON, use a command line, or install a compiler.
 
 <ins>**The orb executable is unsigned, so Windows SmartScreen may show "More info", then "Run anyway".**</ins>
 
+VirusTotal report for `GrokOrbSetup.exe`: [6033de7442977fc14c31d275575ac7ad88d7520e9348f7fb72c647660bd6877b](https://www.virustotal.com/gui/file/6033de7442977fc14c31d275575ac7ad88d7520e9348f7fb72c647660bd6877b).
+
 To change the hub address later, right-click the orb and choose **Settings**.
+
+## Roadmap
+
+Free open-source code signing through SignPath Foundation is planned. See [Code signing policy](#code-signing-policy).
 
 ## What you need
 
@@ -218,6 +224,15 @@ The hub opens `<dataDir>/search-index.db` in read-only mode and reads the `messa
 - The hub reads the chat index without changing it. Webhook and xAI secrets stay on the hub and are never sent to the browser or the orb. Keep `.env` private and out of version control.
 - Failed sends are recorded in `hub/failed-sends.jsonl`, including the message text. Generated speech is cached in `hub/tts-cache/`. Both are ignored by git and can contain private content.
 - When you use xAI text-to-speech, the text to be spoken is sent to xAI. Browser speech recognition may send audio to the browser vendor.
+
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation. Signing is pending approval and is not live yet.
+
+- Committers and reviewers: [Members](https://github.com/orgs/CorgiGrok/people)
+- Approvers: [Owners](https://github.com/orgs/CorgiGrok/people?query=role%3Aowner)
+
+Privacy policy: The Windows orb contacts only the hub address the user enters, and opens a `grokbot://` chat link only when the user clicks a configured bot. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The companion hub, when the operator configures it, sends prompts to the Grok Bot webhook and, if an xAI API key is set, sends text to xAI for speech.
 
 ## License
 

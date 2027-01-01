@@ -18,9 +18,10 @@ using System.Web.Script.Serialization;
 [assembly: AssemblyTitle("Grok Orb")]
 [assembly: AssemblyProduct("Grok Orb")]
 [assembly: AssemblyDescription("Desktop orb that shows which Grok Bot just sent a message, with a colored speech bubble. Click the bubble or orb to open that bot's chat.")]
-[assembly: AssemblyCompany("")]
+[assembly: AssemblyCompany("Corgi Grok")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0")]
 
 namespace GrokOrb
 {

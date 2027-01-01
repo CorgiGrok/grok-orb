@@ -31,6 +31,8 @@ jobs:
           $cs = Get-Content orb\GrokOrb.cs -Raw
           $cs = $cs -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$fileVersion`")"
           $cs = $cs -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$fileVersion`")"
+          $cs = $cs -replace 'AssemblyInformationalVersion\("[^"]+"\)', "AssemblyInformationalVersion(`"$version`")"
+          $cs = $cs -replace 'AssemblyProduct\("[^"]+"\)', 'AssemblyProduct("Grok Orb")'
           Set-Content -Path orb\GrokOrb.cs -Value $cs -NoNewline
           $manifest = Get-Content orb\app.manifest -Raw
           $manifest = $manifest -replace 'assemblyIdentity version="[^"]+"', "assemblyIdentity version=`"$fileVersion`""
@@ -106,6 +108,7 @@ jobs:
             - First-run setup window: paste your hub address, click Test, and your bots load automatically.
             - Install in 3 steps: download the installer, paste the setup prompt to your Grok Bot, then paste the hub address into the orb.
             - The executable is unsigned, so Windows SmartScreen may show **More info**, then **Run anyway**.
+            - [Code signing policy](https://github.com/CorgiGrok/grok-orb#code-signing-policy)
           files: |
             dist/GrokOrb.exe/GrokOrb.exe
             dist/GrokOrbSetup.exe/GrokOrbSetup.exe
